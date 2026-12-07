@@ -50,6 +50,7 @@ export function normalizeBackup(raw){
   n.settings={...n.settings,school:clean(c.settings?.school||n.settings.school),nameOrder:c.settings?.nameOrder==='last'?'last':'first',groupSize:Math.max(2,Math.min(40,+c.settings?.groupSize||5)),color:/^#[a-fA-F0-9]{6}$/.test(c.settings?.color)?c.settings.color:n.settings.color};
   if(/^data:image\/(png|jpeg);base64,/.test(c.settings?.logo||'')&&c.settings.logo.length<3000000)n.settings.logo=c.settings.logo;
   else if(c.settings?.logo==='')n.settings.logo='';
+  const cal=c.settings?.calendar;if(cal&&dateValid(cal.start)&&dateValid(cal.end)&&cal.start<=cal.end&&Number.isInteger(cal.weekday)&&cal.weekday>=0&&cal.weekday<=6)n.settings.calendar={start:cal.start,end:cal.end,weekday:cal.weekday,extra:(cal.extra||[]).filter(dateValid)};
   n.dates=[...new Set((c.dates||[]).filter(dateValid))].sort();
   n.exclusions=(c.exclusions||[]).filter(x=>dateValid(x.start)&&dateValid(x.end||x.start)).map(x=>({start:x.start,end:x.end||x.start,label:clean(x.label)}));
   n.sessions=c.sessions.map(s=>{

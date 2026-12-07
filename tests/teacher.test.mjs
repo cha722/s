@@ -1,0 +1,831 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readRows} from '../js/teacher.mjs';
+import {clean,norm,schedule} from '../js/core.mjs';
+import {plausibleName} from '../js/imports.mjs';
+const fixtures=[
+  {
+    "name": "Colonnes séparées et groupe centré",
+    "items": [
+      {
+        "str": "Nom",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          58,
+          737
+        ],
+        "width": 40
+      },
+      {
+        "str": "Prénom",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          263,
+          737
+        ],
+        "width": 40
+      },
+      {
+        "str": "Groupe",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          473,
+          737
+        ],
+        "width": 40
+      },
+      {
+        "str": "Martin",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          58,
+          715
+        ],
+        "width": 40
+      },
+      {
+        "str": "Camille",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          263,
+          715
+        ],
+        "width": 40
+      },
+      {
+        "str": "1",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          488,
+          715
+        ],
+        "width": 40
+      },
+      {
+        "str": "Durand",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          58,
+          695
+        ],
+        "width": 40
+      },
+      {
+        "str": "Alex",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          263,
+          695
+        ],
+        "width": 40
+      },
+      {
+        "str": "2",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          488,
+          695
+        ],
+        "width": 40
+      }
+    ],
+    "expected": [
+      [
+        "Martin",
+        "Camille",
+        "",
+        1
+      ],
+      [
+        "Durand",
+        "Alex",
+        "",
+        2
+      ]
+    ]
+  },
+  {
+    "name": "Nom complet avec résultats et commentaires à droite",
+    "items": [
+      {
+        "str": "ID",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          20,
+          700
+        ],
+        "width": 40
+      },
+      {
+        "str": "Nom et prénom",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          80,
+          700
+        ],
+        "width": 90
+      },
+      {
+        "str": "Résultat",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          310,
+          700
+        ],
+        "width": 40
+      },
+      {
+        "str": "Observation",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          410,
+          700
+        ],
+        "width": 40
+      },
+      {
+        "str": "101",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          20,
+          680
+        ],
+        "width": 40
+      },
+      {
+        "str": "Martin Camille",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          80,
+          680
+        ],
+        "width": 40
+      },
+      {
+        "str": "6:32",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          310,
+          680
+        ],
+        "width": 40
+      },
+      {
+        "str": "Très bien",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          410,
+          680
+        ],
+        "width": 40
+      },
+      {
+        "str": "102",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          20,
+          660
+        ],
+        "width": 40
+      },
+      {
+        "str": "Bernard Alex",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          80,
+          660
+        ],
+        "width": 40
+      },
+      {
+        "str": "5:12",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          310,
+          660
+        ],
+        "width": 40
+      },
+      {
+        "str": "Bon travail",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          410,
+          660
+        ],
+        "width": 40
+      }
+    ],
+    "expected": [
+      [
+        "",
+        "",
+        "Martin Camille",
+        null
+      ],
+      [
+        "",
+        "",
+        "Bernard Alex",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "Fiche de suivi avec en-têtes de date décalés",
+    "items": [
+      {
+        "str": "NOM ET PRÉNOM",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          31,
+          732
+        ],
+        "width": 95
+      },
+      {
+        "str": "MARDI",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          170,
+          739
+        ],
+        "width": 40
+      },
+      {
+        "str": "24/11/2026",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          157,
+          728
+        ],
+        "width": 40
+      },
+      {
+        "str": "MARDI",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          222,
+          739
+        ],
+        "width": 40
+      },
+      {
+        "str": "01/12/2026",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          209,
+          728
+        ],
+        "width": 40
+      },
+      {
+        "str": "Martin Camille",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          31,
+          708
+        ],
+        "width": 40
+      },
+      {
+        "str": "6:32",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          167,
+          708
+        ],
+        "width": 40
+      },
+      {
+        "str": "5:12",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          219,
+          708
+        ],
+        "width": 40
+      },
+      {
+        "str": "Bernard Alex",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          31,
+          686
+        ],
+        "width": 40
+      },
+      {
+        "str": "Excusé",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          165,
+          686
+        ],
+        "width": 40
+      }
+    ],
+    "expected": [
+      [
+        "",
+        "",
+        "Martin Camille",
+        null
+      ],
+      [
+        "",
+        "",
+        "Bernard Alex",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "Deux groupes côte à côte puis un groupe en dessous",
+    "items": [
+      {
+        "str": "GROUPE 1",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          37,
+          473
+        ],
+        "width": 40
+      },
+      {
+        "str": "GROUPE 2",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          437,
+          473
+        ],
+        "width": 40
+      },
+      {
+        "str": "ÉLÈVE",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          32,
+          445
+        ],
+        "width": 40
+      },
+      {
+        "str": "PLACE",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          127,
+          445
+        ],
+        "width": 40
+      },
+      {
+        "str": "COURSE 1",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          177,
+          453
+        ],
+        "width": 40
+      },
+      {
+        "str": "ÉLÈVE",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          432,
+          445
+        ],
+        "width": 40
+      },
+      {
+        "str": "PLACE",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          527,
+          445
+        ],
+        "width": 40
+      },
+      {
+        "str": "Camille Martin",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          32,
+          416
+        ],
+        "width": 40
+      },
+      {
+        "str": "Alex Bernard",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          432,
+          416
+        ],
+        "width": 40
+      },
+      {
+        "str": "GROUPE 3",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          37,
+          247
+        ],
+        "width": 40
+      },
+      {
+        "str": "ÉLÈVE",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          32,
+          219
+        ],
+        "width": 40
+      },
+      {
+        "str": "PLACE",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          127,
+          219
+        ],
+        "width": 40
+      },
+      {
+        "str": "Lina Dubois",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          32,
+          188
+        ],
+        "width": 40
+      }
+    ],
+    "expected": [
+      [
+        "",
+        "",
+        "Camille Martin",
+        1
+      ],
+      [
+        "",
+        "",
+        "Alex Bernard",
+        2
+      ],
+      [
+        "",
+        "",
+        "Lina Dubois",
+        3
+      ]
+    ]
+  },
+  {
+    "name": "En-tête nom et prénom éclaté",
+    "items": [
+      {
+        "str": "Nom",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          40,
+          700
+        ],
+        "width": 24
+      },
+      {
+        "str": "et",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          67,
+          700
+        ],
+        "width": 10
+      },
+      {
+        "str": "Prénom",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          80,
+          700
+        ],
+        "width": 36
+      },
+      {
+        "str": "Résultat",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          240,
+          700
+        ],
+        "width": 40
+      },
+      {
+        "str": "Martin Camille",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          40,
+          680
+        ],
+        "width": 40
+      },
+      {
+        "str": "6:32",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          240,
+          680
+        ],
+        "width": 40
+      },
+      {
+        "str": "Durand Alex",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          40,
+          660
+        ],
+        "width": 40
+      },
+      {
+        "str": "6:00",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          240,
+          660
+        ],
+        "width": 40
+      }
+    ],
+    "expected": [
+      [
+        "",
+        "",
+        "Martin Camille",
+        null
+      ],
+      [
+        "",
+        "",
+        "Durand Alex",
+        null
+      ]
+    ]
+  },
+  {
+    "name": "Sans en-tête, noms alignés et résultats numériques",
+    "items": [
+      {
+        "str": "Martin Camille",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          70,
+          700
+        ],
+        "width": 40
+      },
+      {
+        "str": "6:00",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          300,
+          700
+        ],
+        "width": 40
+      },
+      {
+        "str": "Bernard Alex",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          70,
+          680
+        ],
+        "width": 40
+      },
+      {
+        "str": "5:00",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          300,
+          680
+        ],
+        "width": 40
+      },
+      {
+        "str": "Dupont Lina",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          70,
+          660
+        ],
+        "width": 40
+      },
+      {
+        "str": "7:00",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          300,
+          660
+        ],
+        "width": 40
+      }
+    ],
+    "expected": [
+      [
+        "",
+        "",
+        "Martin Camille",
+        null
+      ],
+      [
+        "",
+        "",
+        "Bernard Alex",
+        null
+      ],
+      [
+        "",
+        "",
+        "Dupont Lina",
+        null
+      ]
+    ]
+  }
+];
+for(const f of fixtures)test(f.name,()=>assert.deepEqual(readRows(f.items,clean,norm,plausibleName).map(r=>[r.last,r.first,r.full,r.group]),f.expected));
+test('Mardis sur la période, congés exclus',()=>assert.deepEqual(schedule('2026-11-24','2027-01-26',2,[{start:'2026-12-19',end:'2027-01-03'}]),['2026-11-24','2026-12-01','2026-12-08','2026-12-15','2027-01-05','2027-01-12','2027-01-19','2027-01-26']));

@@ -3,34 +3,61 @@ import {loadPdf} from './deps.mjs';
 import {extractPacket} from './pdf.mjs';
 import {plausibleName} from './imports.mjs';
 export function readRows(items,clean,norm,plausibleName){
- const its=items.map(z=>({s:clean(z.str),x:z.transform[4],y:z.transform[5]})).filter(z=>z.s);
- const rows=[];for(const z of its.sort((a,b)=>b.y-a.y||a.x-b.x)){let r=rows.find(r=>Math.abs(r.y-z.y)<3);if(!r){r={y:z.y,a:[]};rows.push(r);}r.a.push(z);}
- for(const r of rows)r.a.sort((a,b)=>a.x-b.x);
- const headers=its.filter(z=>/^(nom(?: de famille)?|nom et prenom|nom complet|nom prenom|prenom nom|eleve)$/.test(norm(z.s)));
- const groups=its.map(z=>({...z,n:+(norm(z.s).match(/^groupe\s*(\d{1,2})$/)?.[1]||0)})).filter(z=>z.n>0);
- for(const r of rows)for(let j=0;j<r.a.length-1;j++){const a=r.a[j],b=r.a[j+1];if(norm(a.s)==='groupe'&&/^\d{1,2}$/.test(b.s)&&b.x-a.x<80)groups.push({...a,n:+b.s});}
- const output=[];const read=(r,lo,hi)=>clean(r.a.filter(z=>z.x>=lo&&z.x<hi).map(z=>z.s).join(' '));
+ const tokens=items.map(z=>({s:clean(z.str),x:z.transform[4],y:z.transform[5],w:Number(z.width)||0})).filter(z=>z.s&&Number.isFinite(z.x)&&Number.isFinite(z.y));
+ const rows=[];for(const z of tokens.sort((a,b)=>b.y-a.y||a.x-b.x)){let r=rows.find(r=>Math.abs(r.y-z.y)<3.4);if(!r){r={y:z.y,a:[]};rows.push(r);}r.a.push(z);}
+ for(const r of rows){r.a.sort((a,b)=>a.x-b.x);const merged=[];for(let i=0;i<r.a.length;i++){const a=r.a[i],b=r.a[i+1],c=r.a[i+2];if(b&&c&&/^(nom|prenom)$/.test(norm(a.s))&&/^(et|&|\/)$/.test(norm(b.s))&&/^(nom|prenom)s?$/.test(norm(c.s))&&b.x-a.x<90&&c.x-b.x<60){merged.push({...a,s:a.s+' '+b.s+' '+c.s,w:c.x+c.w-a.x});i+=2;}else merged.push(a);}r.a=merged;}
+ const its=rows.flatMap(r=>r.a);
+ const key=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim();
+ const fullHeader=s=>/^(?:nom(?:s)? (?:et )?prenom(?:s)?|prenom(?:s)? (?:et )?nom(?:s)?|nom complet|noms complets|eleve(?:s)?|nom de l eleve|nom des eleves|identite|student name|full name|name of student)$/.test(key(s));
+ const lastHeader=s=>/^(?:nom(?:s)?|nom de famille|last name|surname|family name)$/.test(key(s));
+ const firstHeader=s=>/^(?:prenom(?:s)?|first name|given name)$/.test(key(s));
+ const groupHeader=s=>/^(?:groupe(?:s)?|group|n groupe|no groupe|numero de groupe|n du groupe)$/.test(key(s));
+ const strongHeader=s=>fullHeader(s)||lastHeader(s)||firstHeader(s)||groupHeader(s)||/^(?:place|rang|classement|temps|total|resultat(?:s)?|course(?: \d+)?|note(?:s)?|classe|sexe|age|date|matricule|numero|n|id|commentaire(?:s)?|remarque(?:s)?|statut|absence(?:s)?|mardi|mercredi|jeudi|lundi|vendredi|samedi|dimanche)$/.test(key(s))||/^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(s);
+ const groups=its.map(z=>({...z,n:+(key(z.s).match(/^(?:groupe|group) (\d{1,2})$/)?.[1]||0)})).filter(z=>z.n>0);
+ for(const r of rows)for(let j=0;j<r.a.length-1;j++){const a=r.a[j],b=r.a[j+1];if(groupHeader(a.s)&&/^\d{1,2}$/.test(b.s)&&b.x-a.x<65)groups.push({...a,n:+b.s});}
+ const headers=its.filter(z=>fullHeader(z.s)||lastHeader(z.s)||firstHeader(z.s));
+ const output=[];
+ const read=(r,lo,hi)=>clean(r.a.filter(z=>z.x>=lo&&z.x<hi).map(z=>z.s).join(' ')).replace(/[★☆]/g,'').trim();
+ const nameOK=s=>plausibleName(s)&&!/\b(?:tres bien|assez bien|non classe|non note|bon travail|a verifier|en cours|a confirmer|non renseigne|classe de|liste de|bonne participation|sans objet|aucun resultat)\b/.test(norm(s));
+ const singleOK=s=>/^[\p{L}\p{M} .’'\-]+$/u.test(s)&&s.length<=90&&!strongHeader(s);
  for(const h of headers){
-  const same=its.filter(z=>Math.abs(z.y-h.y)<5&&z.x>h.x+10).sort((a,b)=>a.x-b.x);
-  const first=same.find(z=>norm(z.s)==='prenom'),split=/^nom(?: de famille)?$/.test(norm(h.s))&&first;
-  const nextHeader=headers.filter(z=>Math.abs(z.y-h.y)<5&&z.x>h.x+10).sort((a,b)=>a.x-b.x)[0];
-  const limit=nextHeader?.x-4||Infinity;
-  const groupCol=same.find(z=>norm(z.s)==='groupe'&&z.x<limit);
-  const nextCol=same.find(z=>/^(place|rang|temps|course(?: \d)?|mardi|mercredi|jeudi|lundi|vendredi|groupe)$/.test(norm(z.s))&&z.x<(limit));
-  const end=Math.min(limit,nextCol?.x-5||Infinity,split?Infinity:h.x+180);
-  const groupHead=groups.filter(z=>z.y>h.y+4&&Math.abs(z.x-h.x)<45).sort((a,b)=>a.y-b.y)[0];
-  const belowHead=headers.filter(z=>z.y<h.y-7&&Math.abs(z.x-h.x)<18).sort((a,b)=>b.y-a.y)[0];
-  const belowGroup=groups.filter(z=>z.y<h.y-4&&Math.abs(z.x-h.x)<45).sort((a,b)=>b.y-a.y)[0];
-  const bottom=Math.max(belowHead?.y||-Infinity,belowGroup?.y||-Infinity);
-  for(const r of rows){if(r.y>=h.y-5||r.y<=bottom+4)continue;
-   let last='',firstName='',full='',g=groupHead?.n||null;
-   if(split){last=read(r,h.x-8,first.x-7);firstName=read(r,first.x-7,Math.min(limit,groupCol?.x-7||Infinity,nextCol?.x-7||Infinity,first.x+210));if(!last||!firstName||!plausibleName(last+' '+firstName))continue;}
-   else{full=read(r,h.x-8,end).replace(/[★☆]/g,'').trim();if(!plausibleName(full))continue;}
-   if(groupCol){const v=read(r,groupCol.x-10,groupCol.x+55);if(/^\d{1,2}$/.test(v)&&+v>0)g=+v;}
-   output.push({last,first:firstName,full,group:g,order:/^nom (?:et )?prenom$/.test(norm(h.s))?'last':'first'});
+  const row=rows.find(r=>r.a.includes(h)),near=its.filter(z=>Math.abs(z.y-h.y)<=9&&z!==h);
+  const right=near.filter(z=>z.x>h.x+10).sort((a,b)=>a.x-b.x);
+  const left=near.filter(z=>z.x<h.x-10).sort((a,b)=>b.x-a.x);
+  const pair=lastHeader(h.s)?right.find(z=>firstHeader(z.s)):firstHeader(h.s)?right.find(z=>lastHeader(z.s)):null;
+  if((lastHeader(h.s)&&left.some(z=>firstHeader(z.s)))||(firstHeader(h.s)&&left.some(z=>lastHeader(z.s)))){if(!pair)continue;}
+  if(!fullHeader(h.s)&&!pair)continue;
+  const second=pair||h;
+  // A named column ends at the next actual heading, not at a guessed 180-point width.
+  const nextBoundary=(z,exclude=[])=>{
+   const candidates=near.filter(q=>q.x>z.x+12&&!exclude.includes(q)&&Math.abs(q.y-z.y)<=9&&!/^\d{1,2}$/.test(q.s)).sort((a,b)=>a.x-b.x);
+   return candidates[0]?.x??Infinity;
+  };
+  const edge=nextBoundary(second);
+  const gcol=near.filter(z=>groupHeader(z.s)&&Math.abs(z.y-h.y)<=5).sort((a,b)=>Math.abs(a.x-h.x)-Math.abs(b.x-h.x))[0];
+  const groupNext=gcol?nextBoundary(gcol):Infinity;
+  const ghead=groups.filter(z=>z.y>h.y+4&&z.y-h.y<90&&Math.abs(z.x-h.x)<55).sort((a,b)=>a.y-b.y)[0];
+  const below=its.filter(z=>z.y<h.y-9&&Math.abs(z.x-h.x)<22&&(fullHeader(z.s)||lastHeader(z.s)||firstHeader(z.s))).sort((a,b)=>b.y-a.y)[0];
+  const belowGroup=groups.filter(z=>z.y<h.y-4&&Math.abs(z.x-h.x)<55).sort((a,b)=>b.y-a.y)[0];
+  const bottom=Math.max(below?.y??-Infinity,belowGroup?.y??-Infinity);
+  for(const r of rows){if(r.y>=h.y-6||r.y<=bottom+4)continue;
+   let last='',first='',full='',group=ghead?.n||null;
+   if(pair){const a=read(r,h.x-9,pair.x-9),b=read(r,pair.x-9,edge-6);if(!singleOK(a)||!singleOK(b)||!nameOK(a+' '+b))continue;[last,first]=lastHeader(h.s)?[a,b]:[b,a];}
+   else{full=read(r,h.x-9,edge-6).replace(/^\s*\d+[.)]\s*/,'');if(!nameOK(full))continue;}
+   if(gcol){const vals=r.a.filter(z=>z.x>=gcol.x-10&&z.x<Math.min(groupNext-5,gcol.x+Math.max(75,gcol.w+25))).map(z=>z.s).filter(s=>/^\d{1,2}$/.test(s));if(vals.length===1&&+vals[0]>0)group=+vals[0];}
+   output.push({last,first,full,group,order:/^(?:nom(?:s)? (?:et )?prenom)/.test(key(h.s))?'last':'first'});
   }
  }
- if(!headers.length){let active=null;for(const r of rows){const heading=groups.find(g=>Math.abs(g.y-r.y)<3);if(heading){active=heading.n;continue;}let value=read(r,-Infinity,Infinity).replace(/^\d+[.)]\s*/,'');const trailing=value.match(/\s+(\d{1,2})$/);if(trailing)value=value.slice(0,trailing.index).trim();if(plausibleName(value))output.push({last:'',first:'',full:value,group:trailing?+trailing[1]:active,order:'first'});}}
+ if(output.length)return output;
+ // No recognisable heading: identify a repeating, aligned column of plausible full names.
+ // Never concatenate unrelated result/remark columns; fail safely if two columns look equally likely.
+ const columns=[];
+ for(const r of rows)for(const z of r.a){const s=z.s.replace(/^\d+[.)]\s*/,'').replace(/[★☆]/g,'').trim();if(!nameOK(s))continue;let col=columns.find(c=>Math.abs(c.x-z.x)<18);if(!col){col={x:z.x,values:[]};columns.push(col);}col.values.push({s,r,z});}
+ columns.sort((a,b)=>b.values.length-a.values.length);
+ if(!columns.length)return [];
+ if(columns[1]&&columns[1].values.length>=Math.max(2,columns[0].values.length*.75))throw Error('Deux colonnes ressemblent à une liste de noms. Pour éviter une erreur, exportez un PDF avec un en-tête « Nom et prénom » ou « Nom » et « Prénom ».');
+ const col=columns[0];if(col.values.length<2&&rows.length>3)return [];
+ for(const {s,r,z} of col.values){const g=groups.filter(q=>q.y>r.y&&Math.abs(q.x-z.x)<55).sort((a,b)=>a.y-b.y)[0];output.push({last:'',first:'',full:s,group:g?.n||null,order:'first'});}
  return output;
 }
 export function planGroups(c,size,random,api,rng=Math.random){

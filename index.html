@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0d3544"><meta name="referrer" content="no-referrer"><meta name="description" content="Atelier Course : classes, groupes, chronométrage et fiches PDF pour l'EPS. Les données sont conservées dans votre navigateur."><title>Atelier Course · Espace professeur</title><link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css?v=4"><script type="module" src="js/app.mjs?v=4"></script></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0d3544"><meta name="referrer" content="no-referrer"><meta name="description" content="Atelier Course : classes, groupes, chronométrage et fiches PDF pour l'EPS. Les données sont conservées dans votre navigateur."><title>Atelier Course · Espace professeur</title><link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css?v=5"><script type="module" src="js/app.mjs?v=5"></script></head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
 <aside class="sidebar">
-<a class="brand" href="#accueil"><span class="brandmark"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M24 6H14a12 12 0 0 0 0 24h10a7 7 0 0 0 0-14H14a2 2 0 0 0 0 4h10M24 10H14a8 8 0 0 0 0 16h10a3 3 0 0 0 0-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></span><span>Atelier Course<small>L'espace professeur</small></span></a>
+<a class="brand" href="#classes"><span class="brandmark"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M24 6H14a12 12 0 0 0 0 24h10a7 7 0 0 0 0-14H14a2 2 0 0 0 0 4h10M24 10H14a8 8 0 0 0 0 16h10a3 3 0 0 0 0-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></span><span>Atelier Course<small>L'espace professeur</small></span></a>
 <div class="class-switch"><label for="classSelect">CLASSE ACTIVE</label><select id="classSelect" aria-label="Classe active"></select><button id="newClass" class="light small">＋ Nouvelle classe</button></div>
 <nav aria-label="Navigation principale">
 <button data-tab="accueil" class="nav active">← Accueil</button>
@@ -14,7 +14,7 @@
 </nav>
 <div class="sidebar-bottom"><span class="dot"></span> Enregistrement local<small>Vos listes ne sont pas publiées sur le site.</small><button class="quiet" data-tab="aide">Mode d'emploi ↗</button></div>
 </aside>
-<div class="workspace"><header class="topbar"><button data-tab="accueil" id="easyBack" class="secondary">← Accueil</button><span id="breadcrumb">Accueil</span><div class="top-actions"><span id="saveState" role="status">Enregistré sur cet appareil</span><button id="backupTop" class="secondary small">Sauvegarder</button></div></header><main id="main" tabindex="-1"></main><footer class="site-footer">Atelier Course · Un espace de travail local, pas un espace de publication des élèves.</footer></div>
+<div class="workspace"><header class="topbar"><button data-tab="classes" id="easyBack" class="secondary">← Mes classes</button><span id="breadcrumb">Accueil</span><div class="top-actions"><span id="saveState" role="status">Enregistré sur cet appareil</span><button id="backupTop" class="secondary small">Sauvegarder</button></div></header><main id="main" tabindex="-1"></main><footer class="site-footer">Atelier Course · Un espace de travail local, pas un espace de publication des élèves.</footer></div>
 <dialog id="modal"><div id="modalContent"></div></dialog><div id="toast" role="status" aria-live="polite"></div><input type="file" id="restoreFile" accept=".json,.pdf" hidden>
 <noscript><div class="fatal">Activez JavaScript pour utiliser l'application.</div></noscript>
 <div id="bootError" class="fatal" hidden>Le site doit être ouvert depuis GitHub Pages ou un serveur local. Consultez le fichier LISEZ-MOI.md.</div>
