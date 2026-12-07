@@ -21,7 +21,7 @@ export function readRows(items,clean,norm,plausibleName){
  const nameOK=s=>plausibleName(s)&&!/\b(?:tres bien|assez bien|non classe|non note|bon travail|a verifier|en cours|a confirmer|non renseigne|classe de|liste de|bonne participation|sans objet|aucun resultat)\b/.test(norm(s));
  const singleOK=s=>/^[\p{L}\p{M} .’'\-]+$/u.test(s)&&s.length<=90&&!strongHeader(s);
  for(const h of headers){
-  const row=rows.find(r=>r.a.includes(h)),near=its.filter(z=>Math.abs(z.y-h.y)<=9&&z!==h);
+  const near=its.filter(z=>Math.abs(z.y-h.y)<=9&&z!==h);
   const right=near.filter(z=>z.x>h.x+10).sort((a,b)=>a.x-b.x);
   const left=near.filter(z=>z.x<h.x-10).sort((a,b)=>b.x-a.x);
   const pair=lastHeader(h.s)?right.find(z=>firstHeader(z.s)):firstHeader(h.s)?right.find(z=>lastHeader(z.s)):null;
@@ -34,6 +34,15 @@ export function readRows(items,clean,norm,plausibleName){
    return candidates[0]?.x??Infinity;
   };
   const edge=nextBoundary(second);
+  const prior=left.find(z=>strongHeader(z.s));
+  const broadLeft=prior?Math.min(h.x-9,prior.x+Math.max(10,prior.w)+2):Math.max(0,h.x-150);
+  const nameRun=(r,lo,hi,anchor)=>{
+   const values=r.a.filter(z=>z.x>=lo&&z.x<hi),runs=[];
+   for(const z of values){const tail=runs.at(-1);if(tail&&z.x-(tail.x+tail.w)<=14&&z.x>tail.x){tail.s+=' '+z.s;tail.w=z.x+z.w-tail.x;}else runs.push({...z});}
+   const names=runs.map(z=>({...z,s:z.s.replace(/^\s*\d+[.)]\s*/,'').replace(/[★☆]/g,'').trim()})).filter(z=>nameOK(z.s));
+   names.sort((a,b)=>Math.max(0,a.x-anchor,anchor-a.x-a.w)-Math.max(0,b.x-anchor,anchor-b.x-b.w));
+   return names[0]?.s||'';
+  };
   const gcol=near.filter(z=>groupHeader(z.s)&&Math.abs(z.y-h.y)<=5).sort((a,b)=>Math.abs(a.x-h.x)-Math.abs(b.x-h.x))[0];
   const groupNext=gcol?nextBoundary(gcol):Infinity;
   const ghead=groups.filter(z=>z.y>h.y+4&&z.y-h.y<90&&Math.abs(z.x-h.x)<55).sort((a,b)=>a.y-b.y)[0];
@@ -43,7 +52,7 @@ export function readRows(items,clean,norm,plausibleName){
   for(const r of rows){if(r.y>=h.y-6||r.y<=bottom+4)continue;
    let last='',first='',full='',group=ghead?.n||null;
    if(pair){const a=read(r,h.x-9,pair.x-9),b=read(r,pair.x-9,edge-6);if(!singleOK(a)||!singleOK(b)||!nameOK(a+' '+b))continue;[last,first]=lastHeader(h.s)?[a,b]:[b,a];}
-   else{full=read(r,h.x-9,edge-6).replace(/^\s*\d+[.)]\s*/,'');if(!nameOK(full))continue;}
+   else{full=read(r,h.x-9,edge-6).replace(/^\s*\d+[.)]\s*/,'');if(!nameOK(full))full=nameRun(r,broadLeft,edge-6,h.x+Math.max(h.w,10)/2);if(!nameOK(full))continue;}
    if(gcol){const vals=r.a.filter(z=>z.x>=gcol.x-10&&z.x<Math.min(groupNext-5,gcol.x+Math.max(75,gcol.w+25))).map(z=>z.s).filter(s=>/^\d{1,2}$/.test(s));if(vals.length===1&&+vals[0]>0)group=+vals[0];}
    output.push({last,first,full,group,order:/^(?:nom(?:s)? (?:et )?prenom)/.test(key(h.s))?'last':'first'});
   }
@@ -60,9 +69,10 @@ export function readRows(items,clean,norm,plausibleName){
  for(const {s,r,z} of col.values){const g=groups.filter(q=>q.y>r.y&&Math.abs(q.x-z.x)<55).sort((a,b)=>a.y-b.y)[0];output.push({last:'',first:'',full:s,group:g?.n||null,order:'first'});}
  return output;
 }
+export function recordedSessions(c){return c.sessions.filter(s=>Object.values(s.records||{}).some(rr=>Array.isArray(rr)&&rr.some(r=>r&&r.status))||Object.values(s.overrides||{}).some(r=>r&&r.kind&&r.kind!=='incomplete')).sort((a,b)=>b.date.localeCompare(a.date));}
 export function planGroups(c,size,random,api,rng=Math.random){
  size=Math.max(2,Math.min(40,Math.floor(+size)||5));const students=c.students,assign={},notes={},ranked=[],unavailable=[],fixed=[],demoted=[];
- const sessions=[...c.sessions].sort((a,b)=>b.date.localeCompare(a.date));const latest=sessions[0],prev=sessions[1];
+ const sessions=recordedSessions(c);const latest=sessions[0],prev=sessions[1];
  const injured=(s,id)=>(s?.records?.[id]||[]).some(r=>r.status==='dq'&&/^(injuri|bless)/.test(api.norm(r.reason)));
  const valid=(s,id)=>{const t=api.totalFor(s,id);return t.kind==='ok'&&Number.isFinite(t.seconds)&&t.seconds>0?t.seconds:null;};
  if(random||!latest){const shuffled=[...students];for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}const n=Math.ceil(shuffled.length/size),b=n?Math.floor(shuffled.length/n):0,extra=n?shuffled.length%n:0;let k=0;for(let g=1;g<=n;g++)for(let j=0;j<b+(g<=extra?1:0);j++)assign[shuffled[k++].id]=g;return {assign,notes,latest:null,warning:''};}
