@@ -1,6 +1,6 @@
 import {clean,norm} from './core.mjs?v=7';
 import {loadPdf} from './deps.mjs';
-import {extractPacket} from './pdf.mjs';
+import {extractPacket} from './pdf.mjs?v=9';
 import {plausibleName} from './imports.mjs';
 export function readRows(items,clean,norm,plausibleName){
  const tokens=items.map(z=>({s:clean(z.str),x:z.transform[4],y:z.transform[5],w:Number(z.width)||0})).filter(z=>z.s&&Number.isFinite(z.x)&&Number.isFinite(z.y));
