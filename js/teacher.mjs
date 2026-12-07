@@ -70,6 +70,8 @@ export function readRows(items,clean,norm,plausibleName){
  return output;
 }
 export function recordedSessions(c){return c.sessions.filter(s=>Object.values(s.records||{}).some(rr=>Array.isArray(rr)&&rr.some(r=>r&&r.status))||Object.values(s.overrides||{}).some(r=>r&&r.kind&&r.kind!=='incomplete')).sort((a,b)=>b.date.localeCompare(a.date));}
+export function balancedSizes(n,max=5){if(n<=0)return [];const groups=Math.ceil(n/max),base=Math.floor(n/groups),extra=n%groups;return Array.from({length:groups},(_,i)=>base+(i<extra?1:0));}
+export function capGroups(students,max=5){const groups=new Map();for(const st of students){const g=Math.max(1,Math.floor(+st.group)||1);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(st);st.group=g;}let next=Math.max(0,...groups.keys())+1,changed=false;for(const [g,list] of groups){if(list.length<=max)continue;let offset=0;for(const [i,n] of balancedSizes(list.length,max).entries()){const num=i===0?g:next++;for(const st of list.slice(offset,offset+n))st.group=num;offset+=n;}changed=true;}return changed;}
 export function planGroups(c,size,random,api,rng=Math.random){
  size=Math.max(2,Math.min(40,Math.floor(+size)||5));const students=c.students,assign={},notes={},ranked=[],unavailable=[],fixed=[],demoted=[];
  const sessions=recordedSessions(c);const latest=sessions[0],prev=sessions[1];
@@ -84,12 +86,12 @@ export function planGroups(c,size,random,api,rng=Math.random){
  }
  ranked.sort((a,b)=>a.t-b.t||a.st.id.localeCompare(b.st.id));
  const slots=new Map();let warning='';
- const reserve=(st,g)=>{assign[st.id]=g;slots.set(g,(slots.get(g)||0)+1);if(slots.get(g)>size)warning='Un groupe conservé dépasse la taille choisie : ajustez-le manuellement.';};
- fixed.forEach(x=>reserve(x.st,x.g));
+ const reserve=(st,g)=>{assign[st.id]=g;slots.set(g,(slots.get(g)||0)+1);};
+ fixed.forEach(x=>{let g=x.g;while((slots.get(g)||0)>=size)g++;if(g!==x.g){warning='Un groupe est complet : un élève a dû être déplacé pour respecter la limite.';notes[x.st.id]='Groupe complet : déplacement nécessaire';}reserve(x.st,g);});
  demoted.forEach(x=>{let g=x.g;while((slots.get(g)||0)>=size)g++;reserve(x.st,g);});
  let g=1;const activeCount=ranked.length+fixed.length+demoted.length,baseCount=Math.ceil(activeCount/size),balancedCount=baseCount?Math.floor(activeCount/baseCount):size,extra=baseCount?activeCount%baseCount:0;
  for(const {st} of ranked){while((slots.get(g)||0)>=(g<=baseCount?balancedCount+(g<=extra?1:0):size))g++;reserve(st,g);}
- let next=Math.max(0,...Object.values(assign))+1;for(let i=0;i<unavailable.length;i++)assign[unavailable[i].id]=next+Math.floor(i/size);
+ let next=Math.max(0,...Object.values(assign))+1,offset=0;for(const n of balancedSizes(unavailable.length,size)){for(const st of unavailable.slice(offset,offset+n))assign[st.id]=next;offset+=n;next++;}
  return {assign,notes,latest:latest.date,warning};
 }
 export function updateRanksAndLaps(c,s,api){
