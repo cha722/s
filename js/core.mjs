@@ -38,7 +38,7 @@ export function dateValid(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return false;
 export function displayDate(s){if(!dateValid(s))return '';return s.split('-').reverse().join('/');}
 export function dayName(s){return dateValid(s)?['DIMANCHE','LUNDI','MARDI','MERCREDI','JEUDI','VENDREDI','SAMEDI'][new Date(s+'T12:00:00Z').getUTCDay()]:'';}
 export function schedule(start,end,weekday=2,exclusions=[]){if(!dateValid(start)||!dateValid(end)||start>end)throw Error('Vérifiez les dates de début et de fin.');let d=new Date(start+'T12:00:00Z'),out=[];for(let n=0;n<1100&&d.toISOString().slice(0,10)<=end;n++,d.setUTCDate(d.getUTCDate()+1)){const s=d.toISOString().slice(0,10);if(d.getUTCDay()===+weekday&&!exclusions.some(x=>s>=x.start&&s<=(x.end||x.start)))out.push(s);}return out;}
-export function makeClass(name){return {id:uuid(),name:clean(name)||'Nouvelle classe',students:[],sessions:[],dates:[],exclusions:[],settings:{school:'Collège Protestant Français',logo:'assets/logo-cpf.png',color:'#087bb2',nameOrder:'first'}};}
+export function makeClass(name){return {id:uuid(),name:clean(name)||'Nouvelle classe',students:[],sessions:[],dates:[],exclusions:[],settings:{school:'Collège Protestant Français',logo:'assets/logo-cpf.png',color:'#087bb2',nameOrder:'first',groupSize:5}};}
 export function makeSession(c,date){if(!dateValid(date))throw Error('La date de séance est incorrecte.');return {id:uuid(),date,records:{},places:{},studentOrder:c.students.map(s=>s.id),groupSnapshot:Object.fromEntries(c.students.map(s=>[s.id,s.group||1])),overrides:{}};}
 export function student(name,last='',group=1){return {id:uuid(),firstName:clean(name),lastName:clean(last),group:+group||1,pinnedGroup:null};}
 export function normalizeBackup(raw){
@@ -47,14 +47,14 @@ export function normalizeBackup(raw){
   const n=makeClass(c.name);n.id=uuid();
   if(!Array.isArray(c.students)||c.students.length>1000||!Array.isArray(c.sessions)||c.sessions.length>300)throw Error('Classe invalide ou trop volumineuse.');
   const map=new Map();n.students=c.students.map(s=>{const t=student(s.firstName,s.lastName,Math.min(100,Math.max(1,+s.group||1)));if(!fullName(t))throw Error('Un nom d’élève est vide.');if(typeof s.id!=='string'||map.has(s.id))throw Error('Identifiant élève absent ou en double.');map.set(s.id,t.id);t.pinnedGroup=s.pinnedGroup?Math.min(100,Math.max(1,+s.pinnedGroup||1)):null;return t;});
-  n.settings={...n.settings,school:clean(c.settings?.school||n.settings.school),nameOrder:c.settings?.nameOrder==='last'?'last':'first',color:/^#[a-fA-F0-9]{6}$/.test(c.settings?.color)?c.settings.color:n.settings.color};
+  n.settings={...n.settings,school:clean(c.settings?.school||n.settings.school),nameOrder:c.settings?.nameOrder==='last'?'last':'first',groupSize:Math.max(2,Math.min(40,+c.settings?.groupSize||5)),color:/^#[a-fA-F0-9]{6}$/.test(c.settings?.color)?c.settings.color:n.settings.color};
   if(/^data:image\/(png|jpeg);base64,/.test(c.settings?.logo||'')&&c.settings.logo.length<3000000)n.settings.logo=c.settings.logo;
   else if(c.settings?.logo==='')n.settings.logo='';
   n.dates=[...new Set((c.dates||[]).filter(dateValid))].sort();
   n.exclusions=(c.exclusions||[]).filter(x=>dateValid(x.start)&&dateValid(x.end||x.start)).map(x=>({start:x.start,end:x.end||x.start,label:clean(x.label)}));
   n.sessions=c.sessions.map(s=>{
    const t=makeSession(n,s.date);t.studentOrder=(Array.isArray(s.studentOrder)?s.studentOrder:[]).filter(id=>map.has(id)).map(id=>map.get(id));if(!t.studentOrder.length)t.studentOrder=n.students.map(x=>x.id);t.groupSnapshot={};
-   for(const [old,id] of map){const rs=s.records?.[old];if(Array.isArray(rs)){t.records[id]=Array.from({length:3},(_,i)=>{let r=rs[i]||{},status=STATUSES.some(([k])=>k===r.status)?r.status:'';let seconds=r.seconds===null?null:+r.seconds;if(status==='ok'&&(!Number.isFinite(seconds)||seconds<0||seconds>86400))throw Error('Un temps importé est invalide.');return {status,seconds:status==='ok'?seconds:null,reason:clean(r.reason).slice(0,180),label:clean(r.label).slice(0,30),laps:Array.from({length:4},(_,j)=>!!r.laps?.[j])};});}
+   for(const [old,id] of map){const rs=s.records?.[old];if(Array.isArray(rs)){t.records[id]=Array.from({length:3},(_,i)=>{let r=rs[i]||{},status=STATUSES.some(([k])=>k===r.status)?r.status:'';let seconds=r.seconds===null?null:+r.seconds;if(status==='ok'&&(!Number.isFinite(seconds)||seconds<0||seconds>86400))throw Error('Un temps importé est invalide.');return {status,seconds:status==='ok'?seconds:null,reason:clean(r.reason).slice(0,180),label:clean(r.label).slice(0,30),manualLaps:!!r.manualLaps,laps:Array.from({length:4},(_,j)=>!!r.laps?.[j])};});}
     if(s.places?.[old])t.places[id]=clean(s.places[old]).slice(0,10);
     t.groupSnapshot[id]=Math.min(100,Math.max(1,+s.groupSnapshot?.[old]||n.students.find(x=>x.id===id).group));
     if(s.overrides?.[old]){const o=s.overrides[old];t.overrides[id]={text:clean(o.text).slice(0,180),seconds:Number.isFinite(o.seconds)?o.seconds:null,kind:clean(o.kind)};}
