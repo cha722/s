@@ -33,7 +33,8 @@ export function totalFor(session,id){
  return {text:rr.some(r=>r.status)?'Incomplet':'',seconds:null,kind:rr.some(r=>r.status)?'incomplete':''};
 }
 export function ranksFor(session,students){const a=students.map(s=>({id:s.id,t:totalFor(session,s.id).seconds})).filter(s=>Number.isFinite(s.t)).sort((a,b)=>a.t-b.t);let prev=null,rank=0;return Object.fromEntries(a.map((x,i)=>{if(x.t!==prev)rank=i+1;prev=x.t;return [x.id,rank]}));}
-export function fullName(s,order='last'){return clean(order==='first'?`${s.firstName} ${s.lastName}`:`${s.lastName} ${s.firstName}`);}
+export function fullName(s,order='last'){return clean(s.displayName)||clean(order==='first'?`${s.firstName} ${s.lastName}`:`${s.lastName} ${s.firstName}`);}
+export function setFullName(s,value){s.displayName=clean(value);return s;}
 export function dateValid(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return false;const d=new Date(s+'T12:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s;}
 export function displayDate(s){if(!dateValid(s))return '';return s.split('-').reverse().join('/');}
 export function dayName(s){return dateValid(s)?['DIMANCHE','LUNDI','MARDI','MERCREDI','JEUDI','VENDREDI','SAMEDI'][new Date(s+'T12:00:00Z').getUTCDay()]:'';}
@@ -46,7 +47,7 @@ export function normalizeBackup(raw){
  const classes=raw.classes.map(c=>{
   const n=makeClass(c.name);n.id=uuid();
   if(!Array.isArray(c.students)||c.students.length>1000||!Array.isArray(c.sessions)||c.sessions.length>300)throw Error('Classe invalide ou trop volumineuse.');
-  const map=new Map();n.students=c.students.map(s=>{const t=student(s.firstName,s.lastName,Math.min(100,Math.max(1,+s.group||1)));if(!fullName(t))throw Error('Un nom d’élève est vide.');if(typeof s.id!=='string'||map.has(s.id))throw Error('Identifiant élève absent ou en double.');map.set(s.id,t.id);t.pinnedGroup=s.pinnedGroup?Math.min(100,Math.max(1,+s.pinnedGroup||1)):null;return t;});
+  const map=new Map();n.students=c.students.map(s=>{const t=student(s.firstName,s.lastName,Math.min(100,Math.max(1,+s.group||1)));t.displayName=clean(s.displayName)||fullName(t,c.settings?.nameOrder||'first');if(!fullName(t))throw Error('Un nom d’élève est vide.');if(typeof s.id!=='string'||map.has(s.id))throw Error('Identifiant élève absent ou en double.');map.set(s.id,t.id);t.pinnedGroup=s.pinnedGroup?Math.min(100,Math.max(1,+s.pinnedGroup||1)):null;return t;});
   n.settings={...n.settings,school:clean(c.settings?.school||n.settings.school),nameOrder:c.settings?.nameOrder==='last'?'last':'first',groupSize:Math.max(2,Math.min(40,+c.settings?.groupSize||5)),color:/^#[a-fA-F0-9]{6}$/.test(c.settings?.color)?c.settings.color:n.settings.color};
   if(/^data:image\/(png|jpeg);base64,/.test(c.settings?.logo||'')&&c.settings.logo.length<3000000)n.settings.logo=c.settings.logo;
   else if(c.settings?.logo==='')n.settings.logo='';

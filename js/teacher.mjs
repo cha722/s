@@ -1,4 +1,4 @@
-import {clean,norm} from './core.mjs';
+import {clean,norm} from './core.mjs?v=7';
 import {loadPdf} from './deps.mjs';
 import {extractPacket} from './pdf.mjs';
 import {plausibleName} from './imports.mjs';
@@ -54,7 +54,7 @@ export function readRows(items,clean,norm,plausibleName){
    if(pair){const a=read(r,h.x-9,pair.x-9),b=read(r,pair.x-9,edge-6);if(!singleOK(a)||!singleOK(b)||!nameOK(a+' '+b))continue;[last,first]=lastHeader(h.s)?[a,b]:[b,a];}
    else{full=read(r,h.x-9,edge-6).replace(/^\s*\d+[.)]\s*/,'');if(!nameOK(full))full=nameRun(r,broadLeft,edge-6,h.x+Math.max(h.w,10)/2);if(!nameOK(full))continue;}
    if(gcol){const vals=r.a.filter(z=>z.x>=gcol.x-10&&z.x<Math.min(groupNext-5,gcol.x+Math.max(75,gcol.w+25))).map(z=>z.s).filter(s=>/^\d{1,2}$/.test(s));if(vals.length===1&&+vals[0]>0)group=+vals[0];}
-   output.push({last,first,full,group,order:/^(?:nom(?:s)? (?:et )?prenom)/.test(key(h.s))?'last':'first'});
+   output.push({last,first,full,group,order:lastHeader(h.s)||/^(?:nom(?:s)? (?:et )?prenom)/.test(key(h.s))?'last':'first'});
   }
  }
  if(output.length)return output;
@@ -105,7 +105,7 @@ export async function readRoster(file){
  if(!file||!file.name.toLowerCase().endsWith('.pdf'))throw Error('Choisissez uniquement un PDF.');
  if(file.size>25*1024*1024)throw Error('PDF trop volumineux (25 Mo maximum).');
  const bytes=new Uint8Array(await file.arrayBuffer()),packet=extractPacket(bytes);
- if(packet?.classes?.length===1)return packet.classes[0].students.map(st=>({last:st.lastName,first:st.firstName,full:'',group:st.group,order:'first'}));
+ if(packet?.classes?.length===1)return packet.classes[0].students.map(st=>({last:st.lastName,first:st.firstName,full:clean(st.displayName),group:st.group,order:packet.classes[0].settings?.nameOrder||'first'}));
  const doc=await loadPdf(bytes),out=[];try{if(doc.numPages>50)throw Error('50 pages maximum.');for(let p=1;p<=doc.numPages;p++){const page=await doc.getPage(p),content=await page.getTextContent();out.push(...readRows(content.items,clean,norm,plausibleName));}}finally{await doc.destroy();}
  if(!out.length)throw Error('Aucun nom détecté. Le PDF doit contenir du texte sélectionnable. Les PDF scannés ne sont pas reconnus.');
  return out;
