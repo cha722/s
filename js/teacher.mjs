@@ -1,6 +1,6 @@
-import {clean,norm,isExcluded} from './core.mjs?v=16';
+import {clean,norm,isExcluded,sessionRoster} from './core.mjs?v=17';
 import {loadPdf} from './deps.mjs';
-import {extractPacket} from './pdf.mjs?v=16';
+import {extractPacket} from './pdf.mjs?v=17';
 import {plausibleName} from './imports.mjs';
 export function readRows(items,clean,norm,plausibleName){
  const tokens=items.map(z=>({s:clean(z.str),x:z.transform[4],y:z.transform[5],w:Number(z.width)||0})).filter(z=>z.s&&Number.isFinite(z.x)&&Number.isFinite(z.y));
@@ -95,8 +95,8 @@ export function planGroups(c,size,random,api,rng=Math.random){
  return {assign,notes,latest:latest.date,warning};
 }
 export function updateRanksAndLaps(c,s,api){
- const rank=api.ranksFor(s,c.students);s.places=rank;
- const groups=new Map();for(const st of c.students){const g=s.groupSnapshot?.[st.id]||st.group||1;if(!groups.has(g))groups.set(g,[]);groups.get(g).push(st);}
+ const roster=sessionRoster(c,s),rank=api.ranksFor(s,roster);s.places=rank;
+ const groups=new Map();for(const st of roster){const g=s.groupSnapshot?.[st.id]||st.group||1;if(!groups.has(g))groups.set(g,[]);groups.get(g).push(st);}
  for(const list of groups.values())for(let k=0;k<3;k++){
   const times=list.map(st=>s.records?.[st.id]?.[k]).filter(r=>r?.status==='ok'&&Number.isFinite(r.seconds)).map(r=>r.seconds);
   const fastest=times.length?Math.min(...times):null;
