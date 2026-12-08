@@ -32,6 +32,8 @@ export function totalFor(session,id){
  if(rr.some(r=>r.status==='star'))return {text:'★',seconds:null,kind:'star'};
  return {text:rr.some(r=>r.status)?'Incomplet':'',seconds:null,kind:rr.some(r=>r.status)?'incomplete':''};
 }
+// A partial record remains editable; official totals never show a partial time.
+export function reportTotalFor(session,id){const t=totalFor(session,id);if(!['incomplete','star'].includes(t.kind))return t;const reasons=[...new Set((session?.records?.[id]||[]).map(r=>clean(r?.reason)).filter(Boolean))];return {text:'Disqualifié'+(reasons.length?' ('+reasons.join(' ; ')+')':''),seconds:null,kind:'dq'};}
 export function ranksFor(session,students){const a=students.map(s=>({id:s.id,t:totalFor(session,s.id).seconds})).filter(s=>Number.isFinite(s.t)).sort((a,b)=>a.t-b.t);let prev=null,rank=0;return Object.fromEntries(a.map((x,i)=>{if(x.t!==prev)rank=i+1;prev=x.t;return [x.id,rank]}));}
 export function fullName(s,order='last'){return clean(s.displayName)||clean(order==='first'?`${s.firstName} ${s.lastName}`:`${s.lastName} ${s.firstName}`);}
 export function setFullName(s,value){s.displayName=clean(value);return s;}

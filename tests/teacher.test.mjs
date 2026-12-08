@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readRows,recordedSessions,planGroups} from '../js/teacher.mjs';
-import {clean,norm,schedule,totalFor,timeText} from '../js/core.mjs';
+import {clean,norm,schedule,totalFor,reportTotalFor,timeText,result} from '../js/core.mjs';
 import {plausibleName} from '../js/imports.mjs';
 const fixtures=[
   {
@@ -832,3 +832,5 @@ test('Mardis sur la période, congés exclus',()=>assert.deepEqual(schedule('202
 
 test('En-tête centré, nom aligné à gauche',()=>{const it=(str,x,y,width=35)=>({str,transform:[1,0,0,1,x,y],width});const items=[it('ID',20,700,20),it('Nom et prénom',135,700,85),it('Résultat',300,700),it('101',20,680,18),it('Camille Martin',65,680,75),it('6:00',300,680),it('102',20,660,18),it('Alex Bernard',65,660,75),it('5:30',300,660)];assert.deepEqual(readRows(items,clean,norm,plausibleName).map(r=>r.full),['Camille Martin','Alex Bernard']);});
 test('Les séances planifiées sans résultat ne remplacent pas la dernière séance courue',()=>{const c={students:[{id:'a',group:1},{id:'b',group:2}],sessions:[{date:'2027-01-12',records:{}},{date:'2027-01-05',records:{a:[{status:'ok',seconds:100},{status:'ok',seconds:110},{status:'ok',seconds:120}],b:[{status:'ok',seconds:120},{status:'ok',seconds:130},{status:'ok',seconds:140}]},overrides:{},groupSnapshot:{a:1,b:2}}]};assert.equal(recordedSessions(c)[0].date,'2027-01-05');assert.equal(planGroups(c,2,false,{norm,totalFor,timeText}).latest,'2027-01-05');});
+
+test('Le suivi distingue une saisie incomplète d’une séance non renseignée',()=>{const s={records:{a:[result('ok',100),result('ok',120),result()],b:[result('ok',100),result('dq',null,'blessé'),result()],c:[result('ok',100),result('ok',110),result('ok',120)],d:[result('disp')],e:[result('abs')],f:[result('exc')],g:[result('star')]}};assert.equal(totalFor(s,'a').kind,'incomplete');assert.equal(reportTotalFor(s,'a').text,'Disqualifié');assert.equal(reportTotalFor(s,'b').text,'Disqualifié (blessé)');assert.equal(reportTotalFor(s,'c').text,'5:30');assert.equal(reportTotalFor(s,'d').text,'Dispensé');assert.equal(reportTotalFor(s,'e').text,'ABS');assert.equal(reportTotalFor(s,'f').text,'Excusé');assert.equal(reportTotalFor(s,'g').text,'Disqualifié');assert.equal(reportTotalFor(s,'missing').text,'');assert.equal(reportTotalFor(null,'a').text,'');});
