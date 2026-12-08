@@ -1,6 +1,6 @@
-import {clean,norm} from './core.mjs?v=7';
+import {clean,norm,isExcluded} from './core.mjs?v=11';
 import {loadPdf} from './deps.mjs';
-import {extractPacket} from './pdf.mjs?v=9';
+import {extractPacket} from './pdf.mjs?v=11';
 import {plausibleName} from './imports.mjs';
 export function readRows(items,clean,norm,plausibleName){
  const tokens=items.map(z=>({s:clean(z.str),x:z.transform[4],y:z.transform[5],w:Number(z.width)||0})).filter(z=>z.s&&Number.isFinite(z.x)&&Number.isFinite(z.y));
@@ -69,7 +69,7 @@ export function readRows(items,clean,norm,plausibleName){
  for(const {s,r,z} of col.values){const g=groups.filter(q=>q.y>r.y&&Math.abs(q.x-z.x)<55).sort((a,b)=>a.y-b.y)[0];output.push({last:'',first:'',full:s,group:g?.n||null,order:'first'});}
  return output;
 }
-export function recordedSessions(c){return c.sessions.filter(s=>Object.values(s.records||{}).some(rr=>Array.isArray(rr)&&rr.some(r=>r&&r.status))||Object.values(s.overrides||{}).some(r=>r&&r.kind&&r.kind!=='incomplete')).sort((a,b)=>b.date.localeCompare(a.date));}
+export function recordedSessions(c){return c.sessions.filter(s=>!isExcluded(c,s.date)&&(Object.values(s.records||{}).some(rr=>Array.isArray(rr)&&rr.some(r=>r&&r.status))||Object.values(s.overrides||{}).some(r=>r&&r.kind&&r.kind!=='incomplete'))).sort((a,b)=>b.date.localeCompare(a.date));}
 export function balancedSizes(n,max=5){if(n<=0)return [];const groups=Math.ceil(n/max),base=Math.floor(n/groups),extra=n%groups;return Array.from({length:groups},(_,i)=>base+(i<extra?1:0));}
 export function capGroups(students,max=5){const groups=new Map();for(const st of students){const g=Math.max(1,Math.floor(+st.group)||1);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(st);st.group=g;}let next=Math.max(0,...groups.keys())+1,changed=false;for(const [g,list] of groups){if(list.length<=max)continue;let offset=0;for(const [i,n] of balancedSizes(list.length,max).entries()){const num=i===0?g:next++;for(const st of list.slice(offset,offset+n))st.group=num;offset+=n;}changed=true;}return changed;}
 export function planGroups(c,size,random,api,rng=Math.random){

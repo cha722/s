@@ -39,6 +39,87 @@ export function dateValid(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return false;
 export function displayDate(s){if(!dateValid(s))return '';return s.split('-').reverse().join('/');}
 export function dayName(s){return dateValid(s)?['DIMANCHE','LUNDI','MARDI','MERCREDI','JEUDI','VENDREDI','SAMEDI'][new Date(s+'T12:00:00Z').getUTCDay()]:'';}
 export function schedule(start,end,weekday=2,exclusions=[]){if(!dateValid(start)||!dateValid(end)||start>end)throw Error('Vérifiez les dates de début et de fin.');let d=new Date(start+'T12:00:00Z'),out=[];for(let n=0;n<1100&&d.toISOString().slice(0,10)<=end;n++,d.setUTCDate(d.getUTCDate()+1)){const s=d.toISOString().slice(0,10);if(d.getUTCDay()===+weekday&&!exclusions.some(x=>s>=x.start&&s<=(x.end||x.start)))out.push(s);}return out;}
+export const CPF_HOLIDAYS=[
+  {
+    "start": "2026-12-19",
+    "end": "2027-01-03",
+    "label": "Vacances de Noël"
+  },
+  {
+    "start": "2027-01-06",
+    "end": "2027-01-06",
+    "label": "Vacances ou jour férié"
+  },
+  {
+    "start": "2027-02-09",
+    "end": "2027-02-09",
+    "label": "Vacances ou jour férié"
+  },
+  {
+    "start": "2027-02-13",
+    "end": "2027-02-21",
+    "label": "Vacances d’hiver"
+  },
+  {
+    "start": "2027-03-09",
+    "end": "2027-03-10",
+    "label": "Vacances ou jour férié"
+  },
+  {
+    "start": "2027-03-25",
+    "end": "2027-03-26",
+    "label": "Vacances ou jour férié"
+  },
+  {
+    "start": "2027-03-29",
+    "end": "2027-03-29",
+    "label": "Vacances ou jour férié"
+  },
+  {
+    "start": "2027-04-10",
+    "end": "2027-04-25",
+    "label": "Vacances de printemps"
+  },
+  {
+    "start": "2027-04-30",
+    "end": "2027-05-01",
+    "label": "Vacances ou jour férié"
+  },
+  {
+    "start": "2027-05-03",
+    "end": "2027-05-03",
+    "label": "Vacances ou jour férié"
+  },
+  {
+    "start": "2027-05-16",
+    "end": "2027-05-17",
+    "label": "Vacances ou jour férié"
+  },
+  {
+    "start": "2027-05-25",
+    "end": "2027-05-25",
+    "label": "Vacances ou jour férié"
+  },
+  {
+    "start": "2027-06-06",
+    "end": "2027-06-06",
+    "label": "Vacances ou jour férié"
+  },
+  {
+    "start": "2027-06-15",
+    "end": "2027-06-15",
+    "label": "Vacances ou jour férié"
+  },
+  {
+    "start": "2027-07-01",
+    "end": "2027-07-03",
+    "label": "Vacances ou jour férié"
+  }
+];
+export function calendarExclusions(c){return [...CPF_HOLIDAYS,...(c.exclusions||[])];}
+export function isExcluded(c,date){return calendarExclusions(c).some(x=>date>=x.start&&date<=(x.end||x.start));}
+export function calendarDates(c){const q=c.settings?.calendar,source=q&&dateValid(q.start)&&dateValid(q.end)&&q.start<=q.end?[...schedule(q.start,q.end,q.weekday,calendarExclusions(c)),...(q.extra||[])]:[...(c.dates||[])];return [...new Set([...source,...(c.sessions||[]).map(s=>s.date)])].filter(d=>dateValid(d)&&!isExcluded(c,d)).sort();}
+export function validSportDate(c,d){return dateValid(d)&&!isExcluded(c,d)&&(!c.settings?.calendar||calendarDates(c).includes(d));}
 export function makeClass(name){return {id:uuid(),name:clean(name)||'Nouvelle classe',students:[],sessions:[],dates:[],exclusions:[],settings:{school:'Collège Protestant Français',logo:'assets/logo-cpf.png',color:'#087bb2',nameOrder:'first',groupSize:5}};}
 export function makeSession(c,date){if(!dateValid(date))throw Error('La date de séance est incorrecte.');return {id:uuid(),date,records:{},places:{},studentOrder:c.students.map(s=>s.id),groupSnapshot:Object.fromEntries(c.students.map(s=>[s.id,s.group||1])),overrides:{}};}
 export function student(name,last='',group=1){return {id:uuid(),firstName:clean(name),lastName:clean(last),group:+group||1,pinnedGroup:null};}
