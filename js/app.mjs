@@ -1,7 +1,7 @@
 import * as C from './core.mjs?v=11';
-import {readRoster,planGroups,updateRanksAndLaps,recordedSessions,capGroups} from './teacher.mjs?v=11';
+import {readRoster,planGroups,updateRanksAndLaps,recordedSessions,capGroups} from './teacher.mjs?v=13';
 import {readFile,parseDelimited,guessMapping,mapRows,duplicateKeys} from './imports.mjs';
-import {renderGroups,renderTotals,pdfFromPages,exportPacket,extractPacket,download} from './pdf.mjs?v=11';
+import {renderGroups,renderTotals,pdfFromPages,exportPacket,extractPacket,download} from './pdf.mjs?v=13';
 import {mountEditor} from './editor.mjs';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],E=C.esc;
 const STORAGE='atelier-course-v2';let state,tab='accueil',activeSession=null,saveTimer=null,importContext=null,toastTimer=null;
@@ -163,7 +163,7 @@ function bindEmpty(){button('quickRestore',()=>$('#restoreFile').click());}
 function localDate(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 async function quickPDF(type,selected=null,previewOnly=false){
  const c=current(),b=$('#quickPdf');c.dates=C.calendarDates(c);if(selected?.date)assertSportDate(c,selected.date);if(b){b.disabled=true;b.innerHTML='<span class="spinner" aria-hidden="true"></span> Création du PDF…';}
- try{const opt={blank:type==='blank',historical:type==='results',showDate:!!selected?.date,large:false};const pages=type==='totals'?await renderTotals(c):await renderGroups(c,selected,opt);const name=`Course_${c.name.replace(/[^\p{L}\d_-]/gu,'_')}_${type==='blank'?'fiche_vierge':type==='totals'?'suivi_totaux':selected.date}.pdf`;const packet=exportPacket(c,type,selected,opt);if(previewOnly){modal(`<h2>Aperçu du PDF</h2><div class="preview-toolbar"><span>${pages.length} page(s) A4</span><button id="downloadPreview">Télécharger le PDF</button></div><div id="directPreview" class="preview"></div>`,{wide:true});pages.forEach(p=>$('#directPreview').append(p.canvas));button('downloadPreview',async()=>{download(await pdfFromPages(pages,packet),name);notify('PDF téléchargé.');});}else{download(await pdfFromPages(pages,packet),name);notify('PDF téléchargé.');}}
+ try{const opt={blank:type==='blank',historical:type==='results',showDate:!!selected?.date,large:false};const pages=type==='totals'?await renderTotals(c):await renderGroups(c,selected,opt);const name=`Course_${c.name.replace(/[^\p{L}\d_-]/gu,'_')}_${type==='blank'?'fiche_vierge':type==='totals'?'suivi_totaux':selected.date}.pdf`;const packet=exportPacket(c,type,selected,opt);if(previewOnly){modal(`<h2>Aperçu du PDF</h2><div class="preview-toolbar"><span>${pages.length} page(s) A4 ${type==='totals'?'portrait':'paysage'}</span><button id="downloadPreview">Télécharger le PDF</button></div><div id="directPreview" class="preview"></div>`,{wide:true});pages.forEach(p=>$('#directPreview').append(p.canvas));button('downloadPreview',async()=>{download(await pdfFromPages(pages,packet),name);notify('PDF téléchargé.');});}else{download(await pdfFromPages(pages,packet),name);notify('PDF téléchargé.');}}
  finally{if(b?.isConnected){b.disabled=false;b.textContent=b.dataset.label||'Télécharger le PDF';}}
 }
 function blankView(){
